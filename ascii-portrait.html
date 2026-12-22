@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASCII Portrait Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0e0f11; --panel:#16181c; --line:#2a2d33; --text:#e8e8e8; --muted:#8b9099; --accent:#c6ff3d;
+    --mono:'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px;min-height:100vh}
+  header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+  h1{margin:0;font-size:15px;letter-spacing:.08em;text-transform:uppercase}
+  header span{color:var(--muted);font-size:12px}
+  main{display:grid;grid-template-columns:360px 1fr;height:calc(100vh - 58px)}
+  aside{border-right:1px solid var(--line);padding:20px;display:flex;flex-direction:column;gap:18px;background:var(--panel);overflow:auto}
+  .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;min-width:0;overflow:hidden}
+  #out{max-width:100%;max-height:calc(100vh - 140px);aspect-ratio:1080/1350;width:auto;height:auto;box-shadow:0 20px 60px rgba(0,0,0,.5);border:1px solid var(--line)}
+  .stagebar{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:12px;min-height:20px}
+  .group{display:flex;flex-direction:column;gap:12px}
+  .group h2{margin:0;font-size:11px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;font-weight:400}
+  label.row{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center}
+  label.row output{color:var(--accent);font-size:12px;min-width:3ch;text-align:right}
+  label.row input[type=range]{grid-column:1/-1}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .drop{border:1px dashed var(--line);border-radius:6px;padding:18px;text-align:center;cursor:pointer;color:var(--muted);transition:.15s}
+  .drop:hover,.drop.over{border-color:var(--accent);color:var(--text)}
+  .drop b{color:var(--text);display:block;margin-bottom:4px}
+  .colors{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .color{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+  .color input{width:28px;height:28px;border:0;padding:0;background:none;cursor:pointer}
+  .presets{display:flex;gap:6px;flex-wrap:wrap}
+  .presets button{width:26px;height:26px;border-radius:4px;border:1px solid var(--line);cursor:pointer;font:700 11px var(--mono);padding:0}
+  select,input[type=text],input[type=number]{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit}
+  .check{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .check input{accent-color:var(--accent)}
+  .btn{background:var(--accent);color:#0e0f11;border:0;border-radius:6px;padding:12px;font:700 13px var(--mono);cursor:pointer;letter-spacing:.04em}
+  .btn:hover{filter:brightness(1.08)}
+  .btn:disabled{opacity:.5;cursor:wait}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line);font-weight:400}
+  .meta{color:var(--muted);font-size:11px;line-height:1.5}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .two label{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:11px}
+
+  /* Motion table */
+  .anim{display:flex;flex-direction:column;gap:6px}
+  .arow{display:grid;grid-template-columns:18px 1fr 64px 64px;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:6px;opacity:.55;transition:.15s}
+  .arow.on{opacity:1;border-color:#4b5a25;background:rgba(198,255,61,.04)}
+  .arow input[type=checkbox]{accent-color:var(--accent);margin:0}
+  .arow input[type=number]{padding:5px 6px;font-size:12px}
+  .arow input[type=color]{width:100%;height:26px;border:1px solid var(--line);border-radius:4px;padding:0;background:none;cursor:pointer}
+  .arow .lbl{font-size:12px}
+  .ahead{display:grid;grid-template-columns:18px 1fr 64px 64px;gap:6px;padding:0 8px;color:var(--muted);font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+  .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px;max-height:232px;overflow:auto;padding-right:2px}
+  .cchip{display:flex;align-items:center;justify-content:space-between;gap:4px;border:1px solid var(--line);border-radius:5px;padding:3px 4px 3px 8px;background:var(--bg)}
+  .cchip b{font-size:15px;line-height:1;min-width:1ch;text-align:center}
+  .cchip input{width:26px;height:22px;border:0;padding:0;background:none;cursor:pointer}
+  .gradrow{display:grid;grid-template-columns:30px 30px 1fr 1fr 1fr;gap:6px;align-items:center}
+  .gradrow input[type=color]{width:30px;height:30px;border:1px solid var(--line);border-radius:4px;padding:0;background:none;cursor:pointer}
+  .btn.sm{padding:7px 4px;font-size:11px}
+  .progress{height:4px;background:var(--line);border-radius:2px;overflow:hidden}
+  .progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .1s}
+
+  @media (max-width:820px){
+    main{grid-template-columns:1fr;height:auto}
+    aside{border-right:0;border-top:1px solid var(--line);order:2;overflow:visible}
+    .stage{order:1;padding:16px}
+    #out{max-height:70vh}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>ASCII Portrait Generator</h1>
+  <span>PNG 1080 × 1350 · motion GIF / MP4</span>
+</header>
+<main>
+  <aside>
+    <div class="group">
+      <h2>01 · Foto</h2>
+      <label class="drop" id="drop">
+        <b>Upload / drop foto di sini</b>
+        JPG, PNG, WEBP · atau paste (Ctrl+V)
+        <input type="file" id="file" accept="image/*" hidden>
+      </label>
+      <label class="row">Zoom <output id="zoomV"></output>
+        <input type="range" id="zoom" min="1" max="3" step="0.01" value="1"></label>
+      <label class="row">Geser horizontal <output id="panXV"></output>
+        <input type="range" id="panX" min="-1" max="1" step="0.01" value="0"></label>
+      <label class="row">Geser vertikal <output id="panYV"></output>
+        <input type="range" id="panY" min="-1" max="1" step="0.01" value="0"></label>
+    </div>
+
+    <div class="group">
+      <h2>02 · Karakter</h2>
+      <label class="row">Ukuran karakter <output id="sizeV"></output>
+        <input type="range" id="size" min="6" max="40" step="1" value="12"></label>
+      <label class="row">Jarak baris <output id="lhV"></output>
+        <input type="range" id="lh" min="0.8" max="1.6" step="0.05" value="1"></label>
+      <label>Set karakter
+        <select id="charset">
+          <option value=" .:-=+*#%@">Klasik — " .:-=+*#%@"</option>
+          <option value=" .'`^,:;Il!i><~+_-?][}{1)(|\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$">Detail (70 tingkat)</option>
+          <option value=" ░▒▓█">Blok — " ░▒▓█"</option>
+          <option value=" .oO0@">Bulat — " .oO0@"</option>
+          <option value=" 01">Biner — " 01"</option>
+          <option value="custom">Kustom…</option>
+        </select>
+      </label>
+      <input type="text" id="custom" placeholder="terang → gelap, mis.  .:ox%#" hidden>
+      <label class="check"><input type="checkbox" id="bold"> Tebal (bold)</label>
+    </div>
+
+    <div class="group">
+      <h2>03 · Tonal</h2>
+      <label class="row">Kontras <output id="contrastV"></output>
+        <input type="range" id="contrast" min="-100" max="100" step="1" value="20"></label>
+      <label class="row">Kecerahan <output id="brightV"></output>
+        <input type="range" id="bright" min="-100" max="100" step="1" value="0"></label>
+      <label class="row">Gamma <output id="gammaV"></output>
+        <input type="range" id="gamma" min="0.4" max="2.5" step="0.05" value="1"></label>
+      <label class="check"><input type="checkbox" id="invert"> Balik terang/gelap</label>
+    </div>
+
+    <div class="group">
+      <h2>04 · Warna</h2>
+      <div class="colors">
+        <label class="color"><input type="color" id="fg" value="#c6ff3d"> Teks</label>
+        <label class="color"><input type="color" id="bg" value="#0e0f11"> Background</label>
+      </div>
+      <div class="presets" id="presets"></div>
+      <label>Mode warna teks
+        <select id="colorMode">
+          <option value="solid">Satu warna (warna teks)</option>
+          <option value="perchar">Warna per karakter</option>
+          <option value="photo">Warna asli foto</option>
+        </select>
+      </label>
+      <div id="charPanel" class="group" hidden>
+        <div class="meta">Klik kotak warna di tiap karakter untuk mengubahnya. Urutan karakter dari area terang → gelap.</div>
+        <div class="cgrid" id="cgrid"></div>
+        <div class="gradrow">
+          <input type="color" id="gradA" value="#c6ff3d" title="Warna awal gradasi">
+          <input type="color" id="gradB" value="#ff3b6b" title="Warna akhir gradasi">
+          <button class="btn ghost sm" id="gradApply">Gradasi</button>
+          <button class="btn ghost sm" id="randApply">Acak</button>
+          <button class="btn ghost sm" id="flatApply" title="Semua karakter = warna teks">Rata</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>05 · Export gambar</h2>
+      <button class="btn" id="export">Export PNG 1080×1350</button>
+      <button class="btn ghost" id="copy">Salin teks ASCII</button>
+      <div class="meta" id="meta"></div>
+    </div>
+
+    <div class="group">
+      <h2>06 · Motion (GIF / MP4)</h2>
+      <div class="meta">Centang variabel yang mau dianimasikan, lalu atur nilai awal → akhir. Variabel yang tidak dicentang memakai nilai slider di atas.</div>
+      <div class="anim">
+        <div class="ahead"><span></span><span>Variabel</span><span>Dari</span><span>Ke</span></div>
+        <div id="animRows" class="anim"></div>
+      </div>
+
+      <label>Gaya gerak
+        <select id="easing">
+          <option value="pingpong">Bolak-balik halus (loop mulus)</option>
+          <option value="forward">Maju lalu ulang dari awal</option>
+          <option value="ease">Maju ease-in-out lalu ulang</option>
+          <option value="pulse">Denyut (cepat naik, pelan turun)</option>
+        </select>
+      </label>
+
+      <div class="meta" style="margin-top:4px">Efek tambahan</div>
+      <label class="check"><input type="checkbox" id="fxReveal"> Reveal: karakter muncul dari atas</label>
+      <label class="check"><input type="checkbox" id="fxScramble"> Scramble: karakter acak lalu “terdekode”</label>
+      <label class="row">Intensitas scramble <output id="scrambleAmtV"></output>
+        <input type="range" id="scrambleAmt" min="0" max="1" step="0.05" value="0.8"></label>
+      <label class="check"><input type="checkbox" id="fxFlicker"> Flicker: karakter acak berkedip terus</label>
+
+      <div class="two">
+        <label>Durasi (detik)<input type="number" id="dur" min="0.5" max="12" step="0.5" value="3"></label>
+        <label>FPS
+          <select id="fps"><option>10</option><option selected>15</option><option>20</option><option>25</option></select>
+        </label>
+      </div>
+      <label>Ukuran output motion
+        <select id="gifSize">
+          <option value="1">1080 × 1350 (file besar)</option>
+          <option value="0.6667" selected>720 × 900</option>
+          <option value="0.5">540 × 675 (ringan)</option>
+        </select>
+      </label>
+
+      <div class="two">
+        <label>Loop di MP4
+          <select id="mp4Loops"><option>1</option><option selected>2</option><option>3</option><option>5</option><option>10</option></select>
+        </label>
+        <label>Kualitas MP4
+          <select id="mp4Rate">
+            <option value="6">Hemat (6 Mbps)</option>
+            <option value="14" selected>Tinggi (14 Mbps)</option>
+            <option value="25">Maksimal (25 Mbps)</option>
+          </select>
+        </label>
+      </div>
+
+      <button class="btn ghost" id="play">▶ Preview motion</button>
+      <div class="two">
+        <button class="btn" id="exportGif">Export GIF</button>
+        <button class="btn" id="exportMp4">Export MP4</button>
+      </div>
+      <div class="progress" id="prog" hidden><i></i></div>
+      <div class="meta" id="gifMeta"></div>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <canvas id="out" width="1080" height="1350"></canvas>
+    <div class="stagebar" id="stagebar"></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const W = 1080, H = 1350;
+  const FONT = "'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace";
+  const $ = id => document.getElementById(id);
+  const out = $('out'), ctx = out.getContext('2d', { willReadFrequently: true });
+  const sample = document.createElement('canvas');
+  const sctx = sample.getContext('2d', { willReadFrequently: true });
+
+  let img = null;
+  let lastText = '';
+  let raf = 0;
+  let playing = false, playStart = 0, playRaf = 0;
+  let busy = false;
+
+  // ---------- Placeholder image ----------
+  function makePlaceholder() {
+    const c = document.createElement('canvas'); c.width = 800; c.height = 1000;
+    const g = c.getContext('2d');
+    const bgGrad = g.createLinearGradient(0, 0, 0, 1000);
+    bgGrad.addColorStop(0, '#2b3440'); bgGrad.addColorStop(1, '#0b0d10');
+    g.fillStyle = bgGrad; g.fillRect(0, 0, 800, 1000);
+    let r = g.createRadialGradient(330, 820, 40, 400, 980, 420);
+    r.addColorStop(0, '#d9a27a'); r.addColorStop(1, '#3a2418');
+    g.fillStyle = r; g.beginPath(); g.ellipse(400, 1040, 360, 260, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#a8704f'; g.fillRect(340, 560, 120, 220);
+    r = g.createRadialGradient(340, 360, 30, 400, 430, 260);
+    r.addColorStop(0, '#ffd9b8'); r.addColorStop(.6, '#c98b62'); r.addColorStop(1, '#4a2c1c');
+    g.fillStyle = r; g.beginPath(); g.ellipse(400, 420, 190, 240, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#17110d'; g.beginPath(); g.ellipse(400, 260, 210, 130, 0, Math.PI, 0); g.fill();
+    g.beginPath(); g.ellipse(225, 380, 50, 150, .15, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(575, 380, 50, 150, -.15, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#1b120d';
+    [330, 470].forEach(x => { g.beginPath(); g.ellipse(x, 410, 26, 14, 0, 0, Math.PI * 2); g.fill(); g.fillRect(x - 40, 360, 80, 12); });
+    g.strokeStyle = '#6b3426'; g.lineWidth = 10; g.beginPath(); g.arc(400, 520, 55, .2, Math.PI - .2); g.stroke();
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(415, 470, 18, 30, 0, 0, Math.PI * 2); g.fill();
+    const im = new Image(); im.src = c.toDataURL(); return im;
+  }
+
+  // ---------- Static controls ----------
+  const ctrls = ['zoom','panX','panY','size','lh','contrast','bright','gamma','scrambleAmt'];
+  const fmt = {
+    zoom: v => (+v).toFixed(2) + '×', panX: v => (+v).toFixed(2), panY: v => (+v).toFixed(2),
+    size: v => v + 'px', lh: v => (+v).toFixed(2), contrast: v => v, bright: v => v,
+    gamma: v => (+v).toFixed(2), scrambleAmt: v => Math.round(v * 100) + '%'
+  };
+  ctrls.forEach(id => {
+    const el = $(id);
+    const upd = () => { $(id + 'V').textContent = fmt[id](el.value); schedule(); };
+    el.addEventListener('input', upd); upd();
+  });
+  ['fg','bg','invert','bold'].forEach(id => $(id).addEventListener('input', schedule));
+  $('custom').addEventListener('input', () => { buildCharGrid(); schedule(); });
+  $('charset').addEventListener('change', () => { $('custom').hidden = $('charset').value !== 'custom'; buildCharGrid(); schedule(); });
+  $('colorMode').addEventListener('change', () => { $('charPanel').hidden = $('colorMode').value !== 'perchar'; buildCharGrid(); schedule(); });
+
+  // ---------- Per-character colors ----------
+  const charColors = {};            // char -> hex; persists across charset changes
+  function visibleChars() { return getChars().filter(c => c !== ' '); }
+  function gradientFill(force) {
+    const cs = visibleChars(), a = $('gradA').value, b = $('gradB').value;
+    cs.forEach((ch, i) => { if (force || !charColors[ch]) charColors[ch] = mixHex(a, b, cs.length > 1 ? i / (cs.length - 1) : 0); });
+  }
+  function buildCharGrid() {
+    if ($('colorMode').value !== 'perchar') return;
+    gradientFill(false);
+    const grid = $('cgrid'); grid.innerHTML = '';
+    visibleChars().forEach(ch => {
+      const chip = document.createElement('label');
+      chip.className = 'cchip';
+      const b = document.createElement('b'); b.textContent = ch; b.style.color = charColors[ch];
+      const inp = document.createElement('input'); inp.type = 'color'; inp.value = charColors[ch]; inp.title = `Warna untuk "${ch}"`;
+      inp.addEventListener('input', () => { charColors[ch] = inp.value; b.style.color = inp.value; schedule(); });
+      chip.append(b, inp); grid.appendChild(chip);
+    });
+  }
+  $('gradApply').addEventListener('click', () => { gradientFill(true); buildCharGrid(); schedule(); });
+  $('randApply').addEventListener('click', () => {
+    const base = Math.random() * 360;
+    visibleChars().forEach((ch, i) => { charColors[ch] = hslHex((base + Math.random() * 140) % 360, 70 + Math.random() * 30, 50 + Math.random() * 20); });
+    buildCharGrid(); schedule();
+  });
+  $('flatApply').addEventListener('click', () => { visibleChars().forEach(ch => charColors[ch] = $('fg').value); buildCharGrid(); schedule(); });
+  // Colors per char for a given frame (with optional hue rotation)
+  function colorsFor(p) {
+    const m = {};
+    visibleChars().forEach(ch => { m[ch] = p.hue ? rotateHue(charColors[ch] || p.fg, p.hue) : (charColors[ch] || p.fg); });
+    return m;
+  }
+
+  const presets = [
+    ['#c6ff3d','#0e0f11'], ['#ffffff','#000000'], ['#111111','#f4f1ea'],
+    ['#33ff66','#020a04'], ['#ffb000','#1a0f00'], ['#ff3b6b','#12060a'], ['#1c3fff','#e9ecff']
+  ];
+  presets.forEach(([f, b]) => {
+    const btn = document.createElement('button');
+    btn.style.background = b; btn.style.color = f; btn.textContent = 'A';
+    btn.title = `${f} / ${b}`;
+    btn.onclick = () => { $('fg').value = f; $('bg').value = b; schedule(); };
+    $('presets').appendChild(btn);
+  });
+
+  // ---------- Motion rows ----------
+  const ANIM = [
+    { id: 'size',     label: 'Ukuran karakter', from: 9,    to: 18,   step: 1 },
+    { id: 'lh',       label: 'Jarak baris',     from: 1,    to: 1.4,  step: 0.05 },
+    { id: 'contrast', label: 'Kontras',         from: -40,  to: 80,   step: 1, on: true },
+    { id: 'bright',   label: 'Kecerahan',       from: -60,  to: 30,   step: 1 },
+    { id: 'gamma',    label: 'Gamma',           from: 0.7,  to: 1.6,  step: 0.05 },
+    { id: 'zoom',     label: 'Zoom',            from: 1,    to: 1.5,  step: 0.01 },
+    { id: 'panX',     label: 'Geser horizontal',from: -0.4, to: 0.4,  step: 0.01 },
+    { id: 'panY',     label: 'Geser vertikal',  from: -0.4, to: 0.4,  step: 0.01 },
+    { id: 'fg',       label: 'Warna teks',      from: '#c6ff3d', to: '#ff3b6b', color: true },
+    { id: 'bg',       label: 'Warna background',from: '#0e0f11', to: '#1a0f00', color: true },
+    { id: 'hue',      label: 'Putar hue (warna per karakter)', from: 0, to: 180, step: 5 },
+  ];
+  const rowsEl = $('animRows');
+  ANIM.forEach(a => {
+    const row = document.createElement('label');
+    row.className = 'arow' + (a.on ? ' on' : '');
+    const type = a.color ? 'color' : 'number';
+    const extra = a.color ? '' : `step="${a.step}"`;
+    row.innerHTML = `<input type="checkbox" ${a.on ? 'checked' : ''}>
+      <span class="lbl">${a.label}</span>
+      <input type="${type}" ${extra} value="${a.from}" title="Nilai awal">
+      <input type="${type}" ${extra} value="${a.to}" title="Nilai akhir">`;
+    const [cb, f, t] = row.querySelectorAll('input');
+    a.cb = cb; a.fromEl = f; a.toEl = t;
+    cb.addEventListener('change', () => { row.classList.toggle('on', cb.checked); updateGifMeta(); if (!playing) schedule(); });
+    rowsEl.appendChild(row);
+  });
+  ['dur','fps','gifSize'].forEach(id => $(id).addEventListener('input', updateGifMeta));
+
+  // ---------- Upload ----------
+  const drop = $('drop');
+  $('file').addEventListener('change', e => load(e.target.files[0]));
+  ['dragenter','dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave','drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => load(e.dataTransfer.files[0]));
+  document.addEventListener('paste', e => {
+    const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'));
+    if (f) load(f);
+  });
+  function load(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const im = new Image();
+    im.onload = () => { img = im; $('zoom').value = 1; $('panX').value = 0; $('panY').value = 0;
+      ctrls.forEach(id => $(id).dispatchEvent(new Event('input'))); schedule(); };
+    im.src = URL.createObjectURL(file);
+  }
+
+  // ---------- Params ----------
+  function getChars() {
+    let s = $('charset').value === 'custom' ? $('custom').value : $('charset').value;
+    if (!s || s.length < 2) s = ' .:-=+*#%@';
+    return [...s];
+  }
+  function baseParams() {
+    return {
+      zoom: +$('zoom').value, panX: +$('panX').value, panY: +$('panY').value,
+      size: +$('size').value, lh: +$('lh').value,
+      contrast: +$('contrast').value, bright: +$('bright').value, gamma: +$('gamma').value,
+      fg: $('fg').value, bg: $('bg').value,
+      invert: $('invert').checked, mode: $('colorMode').value, bold: $('bold').checked,
+      chars: getChars(), reveal: 1, scramble: 0, seed: 0, hue: 0
+    };
+  }
+  const EASE = {
+    pingpong: t => (1 - Math.cos(t * Math.PI * 2)) / 2,
+    forward:  t => t,
+    ease:     t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+    pulse:    t => t < .2 ? Math.sin(t / .2 * Math.PI / 2) : Math.pow(1 - (t - .2) / .8, 2),
+  };
+  // t in [0,1) → params for that moment
+  function paramsAt(t, frame) {
+    const p = baseParams();
+    const e = EASE[$('easing').value](t);
+    ANIM.forEach(a => {
+      if (!a.cb.checked) return;
+      if (a.color) p[a.id] = mixHex(a.fromEl.value, a.toEl.value, e);
+      else {
+        const f = parseFloat(a.fromEl.value), to = parseFloat(a.toEl.value);
+        if (isFinite(f) && isFinite(to)) p[a.id] = f + (to - f) * e;
+      }
+    });
+    p.size = Math.max(4, p.size);
+    p.zoom = Math.max(1, p.zoom);
+    p.lh = Math.max(0.5, p.lh);
+    p.gamma = Math.max(0.1, p.gamma);
+    if ($('fxReveal').checked) p.reveal = e;
+    if ($('fxScramble').checked) p.scramble = +$('scrambleAmt').value * (1 - e);
+    if ($('fxFlicker').checked) p.scramble = Math.max(p.scramble, 0.04 + 0.06 * (1 - e));
+    p.seed = frame;
+    return p;
+  }
+
+  // ---------- Render ----------
+  function schedule() {
+    if (playing || busy) return;
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => render(baseParams()));
+  }
+
+  function hash(x, y, s) {
+    let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1442695041)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  function render(p) {
+    if (!img || !img.complete || !img.naturalWidth) return;
+    const size = p.size, lh = size * p.lh;
+    const font = `${p.bold ? 700 : 400} ${size}px ${FONT}`;
+    ctx.font = font;
+    const cw = ctx.measureText('M').width;
+    const cols = Math.max(1, Math.floor(W / cw));
+    const rows = Math.max(1, Math.floor(H / lh));
+    const offX = (W - cols * cw) / 2, offY = (H - rows * lh) / 2;
+
+    const target = W / H, iw = img.naturalWidth, ih = img.naturalHeight;
+    let sw, sh;
+    if (iw / ih > target) { sh = ih; sw = ih * target; } else { sw = iw; sh = iw / target; }
+    sw /= p.zoom; sh /= p.zoom;
+    const sx = (iw - sw) / 2 + p.panX * (iw - sw) / 2;
+    const sy = (ih - sh) / 2 + p.panY * (ih - sh) / 2;
+
+    sample.width = cols; sample.height = rows;
+    sctx.imageSmoothingQuality = 'high';
+    sctx.drawImage(img, sx, sy, sw, sh, 0, 0, cols, rows);
+    const data = sctx.getImageData(0, 0, cols, rows).data;
+
+    const c = p.contrast * 2.55;
+    const cf = (259 * (c + 255)) / (255 * (259 - c));
+    const br = p.bright * 1.28;
+    const chars = p.chars, n = chars.length - 1;
+    const darkBg = lumHex(p.bg) < 0.5;
+
+    ctx.fillStyle = p.bg; ctx.fillRect(0, 0, W, H);
+    ctx.font = font; ctx.textBaseline = 'top'; ctx.fillStyle = p.fg;
+    const yPad = (lh - size) / 2;
+    const photo = p.mode === 'photo';
+    const cmap = p.mode === 'perchar' ? colorsFor(p) : null;
+
+    const lines = [];
+    for (let y = 0; y < rows; y++) {
+      let line = '';
+      const rowFrac = y / rows;
+      for (let x = 0; x < cols; x++) {
+        const i = (y * cols + x) * 4;
+        let v = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+        v = cf * (v - 128) + 128 + br;
+        v = Math.min(255, Math.max(0, v)) / 255;
+        v = Math.pow(v, 1 / p.gamma);
+        if (p.invert) v = 1 - v;
+        const dens = darkBg ? v : 1 - v;
+        let ch = chars[Math.round(dens * n)];
+
+        if (p.reveal < 1 && rowFrac + hash(x, y, 7) * 0.12 > p.reveal * 1.12) ch = ' ';
+        else if (p.scramble > 0 && ch !== ' ' && hash(x, y, p.seed + 1) < p.scramble)
+          ch = chars[1 + Math.floor(hash(y, x, p.seed + 99) * n)];
+
+        line += ch;
+        if (ch !== ' ') {
+          if (photo) ctx.fillStyle = `rgb(${data[i]},${data[i + 1]},${data[i + 2]})`;
+          else if (cmap) ctx.fillStyle = cmap[ch] || p.fg;
+          ctx.fillText(ch, offX + x * cw, offY + y * lh + yPad);
+        }
+      }
+      lines.push(line);
+    }
+    lastText = lines.join('\n');
+    $('meta').textContent = `${cols} kolom × ${rows} baris · ${cols * rows} karakter`;
+  }
+
+  // ---------- Color helpers ----------
+  const hexToRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; };
+  const rgbToHex = (r, g, b) => '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  function mixHex(a, b, t) { const A = hexToRgb(a), B = hexToRgb(b); return rgbToHex(...A.map((v, i) => v + (B[i] - v) * t)); }
+  function lumHex(h) { const [r, g, b] = hexToRgb(h); return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; }
+  function hslHex(h, s, l) {
+    s /= 100; l /= 100;
+    const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return rgbToHex(f(0) * 255, f(8) * 255, f(4) * 255);
+  }
+  function rotateHue(hex, deg) {
+    let [r, g, b] = hexToRgb(hex).map(v => v / 255);
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    let h = 0, s = 0;
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      h *= 60;
+    }
+    return hslHex(((h + deg) % 360 + 360) % 360, s * 100, l * 100);
+  }
+
+  // ---------- PNG export ----------
+  $('export').addEventListener('click', () => {
+    if (busy) return;
+    stopPlay();
+    render(baseParams());
+    out.toBlob(b => download(b, `ascii-portrait-1080x1350-${Date.now()}.png`), 'image/png');
+  });
+  $('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(lastText); $('copy').textContent = 'Tersalin ✓'; }
+    catch { $('copy').textContent = 'Gagal menyalin'; }
+    setTimeout(() => $('copy').textContent = 'Salin teks ASCII', 1500);
+  });
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  // ---------- Motion preview ----------
+  function frameCount() { return Math.max(2, Math.round((+$('dur').value || 3) * +$('fps').value)); }
+  function updateGifMeta() {
+    const s = +$('gifSize').value, active = ANIM.filter(a => a.cb.checked).length
+      + ['fxReveal','fxScramble','fxFlicker'].filter(id => $(id).checked).length;
+    $('gifMeta').textContent = `${frameCount()} frame · ${Math.round(W * s)}×${Math.round(H * s)} px · ${active} variabel/efek aktif`;
+  }
+  ['fxReveal','fxScramble','fxFlicker'].forEach(id => $(id).addEventListener('change', () => { updateGifMeta(); schedule(); }));
+
+  function stopPlay() {
+    if (!playing) return;
+    playing = false; cancelAnimationFrame(playRaf);
+    $('play').textContent = '▶ Preview motion'; $('stagebar').textContent = '';
+    render(baseParams());
+  }
+  $('play').addEventListener('click', () => {
+    if (busy) return;
+    if (playing) return stopPlay();
+    playing = true; playStart = performance.now();
+    $('play').textContent = '■ Stop preview';
+    const fps = +$('fps').value, nF = frameCount();
+    let lastFrame = -1;
+    const tick = now => {
+      if (!playing) return;
+      const frame = Math.floor((now - playStart) / 1000 * fps) % nF;
+      if (frame !== lastFrame) {           // render at the GIF's own frame rate
+        lastFrame = frame;
+        render(paramsAt(frame / nF, frame));
+        $('stagebar').textContent = `preview · frame ${frame + 1}/${nF}`;
+      }
+      playRaf = requestAnimationFrame(tick);
+    };
+    playRaf = requestAnimationFrame(tick);
+  });
+
+  // ---------- Shared export loop (GIF / MP4) ----------
+  const tick0 = () => new Promise(r => setTimeout(r, 0));
+  async function runExport(kind) {
+    if (busy) return;
+    stopPlay();
+    busy = true;
+    const btns = ['exportGif', 'exportMp4', 'play', 'export'].map($);
+    btns.forEach(b => b.disabled = true);
+    const prog = $('prog'), bar = prog.firstElementChild; prog.hidden = false;
+    const label = kind.toUpperCase();
+    try {
+      const scale = +$('gifSize').value;
+      let gw = Math.round(W * scale), gh = Math.round(H * scale);
+      if (kind === 'mp4') { gw = Math.round(gw / 2) * 2; gh = Math.round(gh / 2) * 2; }   // H.264 needs even sizes
+      const nF = frameCount(), fps = +$('fps').value;
+      const loops = kind === 'mp4' ? +$('mp4Loops').value : 1;
+      const total = nF * loops;
+      const gc = document.createElement('canvas'); gc.width = gw; gc.height = gh;
+      const gctx = gc.getContext('2d', { willReadFrequently: true });
+      gctx.imageSmoothingQuality = 'high';
+      const t0 = performance.now();
+
+      const sink = kind === 'gif' ? gifSink(gw, gh, fps) : await mp4Sink(gc, gw, gh, fps);
+      for (let i = 0; i < total; i++) {
+        const f = i % nF;
+        const p = paramsAt(f / nF, f);
+        render(p);
+        gctx.drawImage(out, 0, 0, gw, gh);
+        await sink.add(gctx, p, i);
+        bar.style.width = ((i + 1) / total * 100) + '%';
+        $('stagebar').textContent = `merender ${label} · frame ${i + 1}/${total}`;
+        await tick0();
+      }
+      const blob = await sink.finish();
+      download(blob, `ascii-motion-${gw}x${gh}-${Date.now()}.${sink.ext}`);
+      $('gifMeta').textContent = `${label} selesai: ${total} frame · ${(total / fps).toFixed(1)} dtk · ${gw}×${gh} · ` +
+        `${(blob.size / 1048576).toFixed(2)} MB · ${((performance.now() - t0) / 1000).toFixed(1)} dtk proses` + (sink.note || '');
+    } catch (err) {
+      console.error(err);
+      $('gifMeta').textContent = `Gagal membuat ${label}: ` + err.message;
+    } finally {
+      busy = false; btns.forEach(b => b.disabled = false);
+      setTimeout(() => { prog.hidden = true; bar.style.width = 0; }, 800);
+      $('stagebar').textContent = '';
+      render(baseParams());
+    }
+  }
+  $('exportGif').addEventListener('click', () => runExport('gif'));
+  $('exportMp4').addEventListener('click', () => runExport('mp4'));
+
+  function gifSink(gw, gh, fps) {
+    const gif = new GifEncoder(gw, gh);
+    const delayCs = Math.max(2, Math.round(100 / fps));
+    return {
+      ext: 'gif',
+      add(gctx, p) {
+        const px = gctx.getImageData(0, 0, gw, gh).data;
+        const q = p.mode === 'photo' ? quantizePhoto(px, p.bg)
+                : p.mode === 'perchar' ? quantizeMulti(px, Object.values(colorsFor(p)), p.bg)
+                : quantizeDuo(px, p.fg, p.bg);
+        gif.addFrame(q.indices, q.palette, delayCs);
+      },
+      finish: () => gif.finish()
+    };
+  }
+
+  // MP4: WebCodecs H.264 + built-in muxer. Fallback: MediaRecorder (real-time) if WebCodecs is missing.
+  async function mp4Sink(canvas, gw, gh, fps) {
+    const bitrate = +$('mp4Rate').value * 1e6 * (gw * gh) / (W * H);  // scale with pixel count
+    if (typeof VideoEncoder !== 'undefined') {
+      let config = null;
+      for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42003e', 'avc1.640033']) {
+        const c = { codec, width: gw, height: gh, bitrate: Math.max(1e6, bitrate), framerate: fps, avc: { format: 'avc' } };
+        try { if ((await VideoEncoder.isConfigSupported(c)).supported) { config = c; break; } } catch {}
+      }
+      if (config) {
+        const mux = new Mp4Muxer(gw, gh, fps);
+        let encErr = null;
+        const enc = new VideoEncoder({
+          output: (chunk, meta) => mux.addChunk(chunk, meta),
+          error: e => { encErr = e; }
+        });
+        enc.configure(config);
+        const dur = 1e6 / fps;
+        return {
+          ext: 'mp4',
+          async add(_g, _p, i) {
+            if (encErr) throw encErr;
+            const frame = new VideoFrame(canvas, { timestamp: Math.round(i * dur), duration: Math.round(dur) });
+            enc.encode(frame, { keyFrame: i % (fps * 2) === 0 });
+            frame.close();
+            while (enc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 5));
+          },
+          async finish() {
+            await enc.flush(); enc.close();
+            if (encErr) throw encErr;
+            return mux.finish();
+          }
+        };
+      }
+    }
+    // Fallback: record in real time
+    const mime = ['video/mp4;codecs=avc1', 'video/mp4'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+    if (!mime) throw new Error('browser ini tidak mendukung encoding MP4. Coba Chrome, Edge, atau Safari versi terbaru.');
+    const stream = canvas.captureStream(0), track = stream.getVideoTracks()[0];
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.max(1e6, bitrate) });
+    const parts = []; rec.ondataavailable = e => e.data.size && parts.push(e.data);
+    rec.start();
+    let last = performance.now();
+    return {
+      ext: 'mp4', note: ' · mode rekam real-time',
+      async add() {
+        track.requestFrame();
+        const wait = 1000 / fps - (performance.now() - last);
+        if (wait > 0) await new Promise(r => setTimeout(r, wait));
+        last = performance.now();
+      },
+      finish: () => new Promise(r => { rec.onstop = () => r(new Blob(parts, { type: 'video/mp4' })); rec.stop(); })
+    };
+  }
+
+  // ---------- Minimal MP4 muxer (single H.264 track, faststart) ----------
+  class Mp4Muxer {
+    constructor(w, h, fps) {
+      this.w = w; this.h = h; this.fps = fps;
+      this.timescale = 90000; this.delta = Math.round(90000 / fps);
+      this.samples = []; this.sizes = []; this.sync = []; this.avcC = null;
+    }
+    addChunk(chunk, meta) {
+      const d = meta && meta.decoderConfig && meta.decoderConfig.description;
+      if (d && !this.avcC)
+        this.avcC = d instanceof ArrayBuffer ? new Uint8Array(d.slice(0))
+                  : new Uint8Array(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength));
+      const buf = new Uint8Array(chunk.byteLength); chunk.copyTo(buf);
+      this.samples.push(buf); this.sizes.push(buf.byteLength);
+      if (chunk.type === 'key') this.sync.push(this.samples.length);
+    }
+    finish() {
+      if (!this.avcC) throw new Error('encoder tidak mengirim konfigurasi H.264 (avcC).');
+      const u32 = v => [v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255];
+      const u16 = v => [v >> 8 & 255, v & 255];
+      const str = s => [...s].map(c => c.charCodeAt(0));
+      const cat = arrs => { let n = 0; arrs.forEach(a => n += a.length); const o = new Uint8Array(n); let p = 0; arrs.forEach(a => { o.set(a, p); p += a.length; }); return o; };
+      const box = (type, ...kids) => { const body = cat(kids.map(k => k instanceof Uint8Array ? k : new Uint8Array(k))); return cat([new Uint8Array([...u32(body.length + 8), ...str(type)]), body]); };
+      const full = (type, ver, flags, ...kids) => box(type, [ver, flags >> 16 & 255, flags >> 8 & 255, flags & 255], ...kids);
+      const matrix = [...u32(0x10000), ...u32(0), ...u32(0), ...u32(0), ...u32(0x10000), ...u32(0), ...u32(0), ...u32(0), ...u32(0x40000000)];
+      const { w, h } = this, n = this.samples.length;
+      const durTs = n * this.delta, durMs = Math.round(n * 1000 / this.fps);
+
+      const ftyp = box('ftyp', str('isom'), u32(512), str('isom'), str('iso2'), str('avc1'), str('mp41'));
+      const mdatSize = this.sizes.reduce((a, b) => a + b, 0) + 8;
+      const build = offset => box('moov',
+        full('mvhd', 0, 0, u32(0), u32(0), u32(1000), u32(durMs), u32(0x10000), u16(0x100), new Array(10).fill(0), matrix, new Array(24).fill(0), u32(2)),
+        box('trak',
+          full('tkhd', 0, 3, u32(0), u32(0), u32(1), u32(0), u32(durMs), new Array(8).fill(0), u16(0), u16(0), u16(0), u16(0), matrix, u32(w << 16), u32(h << 16)),
+          box('mdia',
+            full('mdhd', 0, 0, u32(0), u32(0), u32(this.timescale), u32(durTs), u16(0x55c4), u16(0)),
+            full('hdlr', 0, 0, u32(0), str('vide'), new Array(12).fill(0), str('VideoHandler'), [0]),
+            box('minf',
+              full('vmhd', 0, 1, new Array(8).fill(0)),
+              box('dinf', full('dref', 0, 0, u32(1), full('url ', 0, 1))),
+              box('stbl',
+                full('stsd', 0, 0, u32(1),
+                  box('avc1', new Array(6).fill(0), u16(1), u16(0), u16(0), new Array(12).fill(0), u16(w), u16(h),
+                    u32(0x480000), u32(0x480000), u32(0), u16(1), new Array(32).fill(0), u16(0x18), u16(0xffff),
+                    box('avcC', this.avcC))),
+                full('stts', 0, 0, u32(1), u32(n), u32(this.delta)),
+                full('stss', 0, 0, u32(this.sync.length), ...this.sync.map(u32)),
+                full('stsc', 0, 0, u32(1), u32(1), u32(n), u32(1)),
+                full('stsz', 0, 0, u32(0), u32(n), ...this.sizes.map(u32)),
+                full('stco', 0, 0, u32(1), u32(offset))
+              )))));
+      const moovLen = build(0).length;
+      const moov = build(ftyp.length + moovLen + 8);
+      return new Blob([ftyp, moov, new Uint8Array([...u32(mdatSize), ...str('mdat')]), ...this.samples], { type: 'video/mp4' });
+    }
+  }
+
+  // Per-character mode: a ramp from bg to each character color, mapped via a 15-bit lookup table.
+  function quantizeMulti(px, colors, bg) {
+    const uniq = [...new Set(colors)].slice(0, 85);
+    const B = hexToRgb(bg);
+    const steps = Math.max(2, Math.floor(255 / Math.max(1, uniq.length)));
+    const pal = [B];
+    uniq.forEach(hx => { const C = hexToRgb(hx); for (let s = 1; s <= steps && pal.length < 256; s++) pal.push(B.map((v, k) => Math.round(v + (C[k] - v) * s / steps))); });
+    const palette = new Uint8Array(768);
+    pal.forEach((c, i) => palette.set(c, i * 3));
+    const lut = new Int16Array(32768).fill(-1);
+    const n = px.length >> 2, indices = new Uint8Array(n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) {
+      const key = (px[j] >> 3) << 10 | (px[j + 1] >> 3) << 5 | (px[j + 2] >> 3);
+      let idx = lut[key];
+      if (idx < 0) {
+        const r = px[j], g = px[j + 1], b = px[j + 2];
+        let best = 0, bd = Infinity;
+        for (let k = 0; k < pal.length; k++) {
+          const c = pal[k], d = (c[0] - r) ** 2 + (c[1] - g) ** 2 + (c[2] - b) ** 2;
+          if (d < bd) { bd = d; best = k; }
+        }
+        idx = lut[key] = best;
+      }
+      indices[i] = idx;
+    }
+    return { palette, indices };
+  }
+
+  // Two-color mode: 256-step ramp between bg and fg gives perfect antialiasing.
+  function quantizeDuo(px, fg, bg) {
+    const B = hexToRgb(bg), F = hexToRgb(fg);
+    const d = [F[0] - B[0], F[1] - B[1], F[2] - B[2]];
+    const len2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] || 1;
+    const palette = new Uint8Array(768);
+    for (let i = 0; i < 256; i++) {
+      palette[i * 3]     = Math.round(B[0] + d[0] * i / 255);
+      palette[i * 3 + 1] = Math.round(B[1] + d[1] * i / 255);
+      palette[i * 3 + 2] = Math.round(B[2] + d[2] * i / 255);
+    }
+    const n = px.length >> 2, indices = new Uint8Array(n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) {
+      let t = ((px[j] - B[0]) * d[0] + (px[j + 1] - B[1]) * d[1] + (px[j + 2] - B[2]) * d[2]) / len2;
+      indices[i] = t <= 0 ? 0 : t >= 1 ? 255 : Math.round(t * 255);
+    }
+    return { palette, indices };
+  }
+  // Photo-color mode: 6×7×6 uniform cube + exact background color.
+  function quantizePhoto(px, bg) {
+    const B = hexToRgb(bg);
+    const palette = new Uint8Array(768);
+    for (let r = 0; r < 6; r++) for (let g = 0; g < 7; g++) for (let b = 0; b < 6; b++) {
+      const k = (r * 42 + g * 6 + b) * 3;
+      palette[k] = Math.round(r * 51); palette[k + 1] = Math.round(g * 42.5); palette[k + 2] = Math.round(b * 51);
+    }
+    palette.set(B, 252 * 3);
+    const n = px.length >> 2, indices = new Uint8Array(n);
+    for (let i = 0, j = 0; i < n; i++, j += 4) {
+      const r = px[j], g = px[j + 1], b = px[j + 2];
+      if (Math.abs(r - B[0]) + Math.abs(g - B[1]) + Math.abs(b - B[2]) < 6) { indices[i] = 252; continue; }
+      indices[i] = Math.round(r / 51) * 42 + Math.round(g / 42.5) * 6 + Math.round(b / 51);
+    }
+    return { palette, indices };
+  }
+
+  // ---------- Minimal GIF89a encoder (LZW, local 256-color palette per frame) ----------
+  class GifEncoder {
+    constructor(w, h) {
+      this.w = w; this.h = h; this.parts = [];
+      const head = [0x47,0x49,0x46,0x38,0x39,0x61, w & 255, w >> 8, h & 255, h >> 8, 0x70, 0, 0,
+        // NETSCAPE2.0 infinite loop
+        0x21,0xFF,0x0B, 0x4E,0x45,0x54,0x53,0x43,0x41,0x50,0x45,0x32,0x2E,0x30, 0x03,0x01,0x00,0x00,0x00];
+      this.parts.push(new Uint8Array(head));
+      this.dictCode = new Int16Array(1 << 20);
+      this.dictGen = new Uint32Array(1 << 20);
+      this.gen = 0;
+    }
+    addFrame(indices, palette, delayCs) {
+      const { w, h } = this;
+      this.parts.push(new Uint8Array([
+        0x21,0xF9,0x04, 0x00, delayCs & 255, delayCs >> 8, 0x00, 0x00,          // graphic control ext
+        0x2C, 0,0, 0,0, w & 255, w >> 8, h & 255, h >> 8, 0x87                  // image descriptor, local table 256
+      ]));
+      this.parts.push(palette);
+      this.parts.push(this.lzw(indices));
+    }
+    lzw(idx) {
+      const minCode = 8, clear = 256, eoi = 257;
+      let size = 9, next = 258;
+      const code = this.dictCode, genA = this.dictGen;
+      let gen = ++this.gen;
+      const raw = new Uint8Array(idx.length * 2 + 1024);
+      let rp = 0, cur = 0, bits = 0;
+      const emit = c => {
+        cur |= c << bits; bits += size;
+        while (bits >= 8) { raw[rp++] = cur & 255; cur >>>= 8; bits -= 8; }
+      };
+      emit(clear);
+      let prefix = idx[0];
+      for (let i = 1, n = idx.length; i < n; i++) {
+        const k = idx[i];
+        const key = (prefix << 8) | k;
+        if (genA[key] === gen) { prefix = code[key]; continue; }
+        emit(prefix);
+        if (next === 4096) {
+          emit(clear); size = 9; next = 258; gen = ++this.gen;
+        } else {
+          if (next >= (1 << size)) size++;
+          genA[key] = gen; code[key] = next++;
+        }
+        prefix = k;
+      }
+      emit(prefix); emit(eoi);
+      if (bits > 0) raw[rp++] = cur & 255;
+      // pack into 255-byte sub-blocks
+      const blocks = Math.ceil(rp / 255);
+      const outB = new Uint8Array(1 + rp + blocks + 1);
+      let op = 0; outB[op++] = minCode;
+      for (let p = 0; p < rp; p += 255) {
+        const len = Math.min(255, rp - p);
+        outB[op++] = len; outB.set(raw.subarray(p, p + len), op); op += len;
+      }
+      outB[op++] = 0;
+      return outB.subarray(0, op);
+    }
+    finish() {
+      this.parts.push(new Uint8Array([0x3B]));
+      return new Blob(this.parts, { type: 'image/gif' });
+    }
+  }
+
+  // ---------- Init ----------
+  updateGifMeta();
+  img = makePlaceholder();
+  img.onload = schedule;
+  const ready = document.fonts ? Promise.all([
+    document.fonts.load(`400 12px 'JetBrains Mono'`), document.fonts.load(`700 12px 'JetBrains Mono'`)
+  ]).catch(() => {}) : Promise.resolve();
+  ready.then(schedule);
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', schedule);
+})();
+</script>
+</body>
+</html>
